@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+
+# Model weights & compiled TensorRT engines (hardware-specific; rebuild via tools/)
+*.pt
+*.onnx
+*.engine
+*.trt
+*.plan
+
+# Logs & runtime outputs
+logs/*
+!logs/.gitkeep
+*.log
+*.mp4
+*.avi
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

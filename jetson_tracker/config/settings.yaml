@@ -1,0 +1,83 @@
+﻿# -------------------------------------------------------------------
+# jetson_tracker configuration
+# Edit the values here to change hardware or model settings.
+# You should NOT need to touch any Python file for routine config changes.
+# -------------------------------------------------------------------
+
+camera:
+  # Linux video device. Run `ls /dev/video*` on the Jetson to confirm.
+  device: "/dev/video0"
+  width: 1280
+  height: 720
+  fps: 60
+  # Camera driver to use.
+  # "usb": Global Shutter USB Camera (only supported driver)
+  driver: "usb"
+
+detector:
+  # Path to the compiled TensorRT engine file.
+  # Build it with: python3 tools/build_engine.py
+  model_path: "models/yolov8n_416_fp16.engine"
+  # Input image size (square). YOLOv8n was trained at 640.
+  input_size: 416
+  # Minimum confidence to keep a detection (0.0â€“1.0).
+  # Lower = more detections, more false positives.
+  conf_threshold: 0.15
+  # IoU threshold for Non-Maximum Suppression.
+  # Higher = more overlapping boxes kept.
+  iou_threshold: 0.45
+  # COCO class IDs to keep. Everything else is discarded at post-processing.
+  # We keep: person, bicycle, car, motorcycle, airplane, bus, train, truck,
+  #          boat, cat, dog, horse, sheep, cow, elephant, bear, zebra, giraffe
+  # Full COCO class list: https://cocodataset.org/#explore
+  target_classes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+
+tracker:
+  # How many frames a track can go undetected before it is deleted.
+  # 60 frames â‰ˆ 3â€“4 seconds at 18â€“20 FPS. Gives enough memory for a
+  # person to briefly leave the frame and return with the same ID/color.
+  # The center-distance fallback in sort_tracker.py handles re-acquisition
+  # when a person briefly turns or is occluded. Edge-aware tracks get
+  # 2Ã— survival (120 frames â‰ˆ 6â€“7 seconds) for off-screen targets.
+  # Increase to 90+ for outdoor/drone use with longer yaw maneuvers.
+  max_age: 60
+  # How many consecutive detections a new track needs before it is
+  # considered "confirmed" (and therefore shown on screen / sent to FC).
+  # Lowered from 3 â†’ 2 to reduce the gap between a grey ghost and a
+  # new tentative track coexisting on the same person.
+  min_hits: 2
+  # IoU overlap required to match a detection to an existing track.
+  # Lowered from 0.3 â†’ 0.2 to handle direction changes: when a person
+  # stops or turns, the Kalman prediction overshoots. A lower threshold
+  # lets the tracker still match the real detection to the drifted prediction.
+  iou_threshold: 0.2
+
+follow:
+  # MAVLink connection string.
+  # SITL on Windows (Mission Planner Ctrl+F UDP Inbound 14552):
+  connection_string: "udpout:192.168.1.100:14552" 
+  #connection_string: "/dev/ttyTHS1" # for physical FC
+  baud_rate: 57600
+  setpoint_hz: 10
+
+# ---------------------------------------------------------------------------
+# Web GCS (browser-based MJPEG viewer with click-to-track)
+# ---------------------------------------------------------------------------
+# Open http://<jetson-ip>:5000 in a browser on the same LAN.
+# Click any bounding box to lock the drone onto that target.
+gcs:
+  enabled: true
+  port: 5000
+
+# ---------------------------------------------------------------------------
+# RTSP streaming (for VLC / QGroundControl / Mission Planner on LAN)
+# ---------------------------------------------------------------------------
+# Connect with: rtsp://<jetson-ip>:8554/live
+# In VLC: Media â†’ Open Network Stream â†’ paste the URL above.
+# Requires: sudo apt install python3-gst-1.0 gstreamer1.0-rtsp \
+#                            gstreamer1.0-plugins-bad gstreamer1.0-plugins-good \
+#                            gstreamer1.0-plugins-ugly
+rtsp:
+  enabled: true
+  port: 8554
+  path: /live

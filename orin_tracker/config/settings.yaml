@@ -1,0 +1,85 @@
+﻿# -------------------------------------------------------------------
+# orin_tracker configuration â€” Jetson Orin Nano Super
+# Edit the values here to change hardware or model settings.
+# You should NOT need to touch any Python file for routine config changes.
+# -------------------------------------------------------------------
+
+camera:
+  # Linux video device. Run `ls /dev/video*` on the Orin to confirm.
+  device: "/dev/video0"
+  width: 1280
+  height: 720
+  fps: 30
+  # Camera driver to use.
+  # "usb": Global Shutter USB Camera (only supported driver)
+  driver: "usb"
+
+detector:
+  # Path to the compiled TensorRT engine file.
+  # Build it with: python3 tools/build_engine.py
+  # YOLOv8s is used on the Orin (vs YOLOv8n on the Nano) â€” 20% more
+  # accurate (mAP 37.3 â†’ 44.9) and the Ampere GPU runs it in ~8ms.
+  model_path: "models/yolov8s_640_fp16.engine"
+  # Input image size (square). Orin handles full 640Ã—640 easily.
+  # This halves bounding-box jitter compared to the Nano's 416Ã—416,
+  # improving both detection precision and follow-control stability.
+  input_size: 640
+  # Minimum confidence to keep a detection (0.0â€“1.0).
+  # Raised from 0.15 (Nano) to 0.25 â€” YOLOv8s is more confident on
+  # true positives, so the higher threshold cuts false positives
+  # without losing real detections.
+  conf_threshold: 0.25
+  # IoU threshold for Non-Maximum Suppression.
+  # Higher = more overlapping boxes kept.
+  iou_threshold: 0.45
+  # COCO class IDs to keep. Everything else is discarded at post-processing.
+  # We keep: person, bicycle, car, motorcycle, airplane, bus, train, truck,
+  #          boat, cat, dog, horse, sheep, cow, elephant, bear, zebra, giraffe
+  # Full COCO class list: https://cocodataset.org/#explore
+  target_classes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+
+tracker:
+  # How many frames a track can go undetected before it is deleted.
+  # At 60 FPS (Orin), 120 frames â‰ˆ 2 seconds â€” the same real-time
+  # memory as the Nano's 60 frames at 30 FPS.
+  # Edge-aware tracks get 2Ã— survival (240 frames â‰ˆ 4 seconds).
+  max_age: 120
+  # How many consecutive detections a new track needs before it is
+  # considered "confirmed" (and therefore shown on screen / sent to FC).
+  # At 60 FPS, 3 consecutive detections take only 50ms â€” imperceptible.
+  min_hits: 3
+  # Minimum IoU overlap to match a detection to an existing track.
+  iou_threshold: 0.2
+
+follow:
+  # MAVLink connection string for the flight controller.
+  # SITL on Windows Mission Planner:
+  connection_string: "udpout:192.168.1.100:14552"
+  # Real FC over UART (Pixhawk/Cube on Orin UART1):
+  # connection_string: "/dev/ttyTHS1"
+  baud_rate: 115200
+  # Rate at which velocity setpoints are sent to the ArduPilot flight controller.
+  # IMPORTANT: Keep between 10-30 Hz. The Orin pipeline runs at 60 Hz internally,
+  # but ArduPilot's serial/UDP buffer can be overwhelmed above 30 Hz.
+  # The EMA filter accumulates all 60 Hz samples and sends the smoothed result
+  # at this rate â€” no information is lost by rate-limiting.
+  # A HEARTBEAT is also sent at 1 Hz (hardcoded) â€” ArduPilot exits GUIDED
+  # mode after ~3 s without one.
+  setpoint_hz: 20
+
+gcs:
+  enabled: true
+  port: 5000
+
+# ---------------------------------------------------------------------------
+# RTSP streaming (for VLC / QGroundControl / Mission Planner on LAN)
+# ---------------------------------------------------------------------------
+# Connect with: rtsp://<orin-ip>:8554/live
+# In VLC: Media â†’ Open Network Stream â†’ paste the URL above.
+# Requires: sudo apt install python3-gst-1.0 gstreamer1.0-rtsp \
+#                            gstreamer1.0-plugins-bad gstreamer1.0-plugins-good \
+#                            gstreamer1.0-plugins-ugly
+rtsp:
+  enabled: true
+  port: 8554
+  path: /live
