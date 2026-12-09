@@ -56,7 +56,7 @@ Both codebases enforce strict **Abstract Base Class (`ABC`) hardware boundaries*
 | **Detector** | YOLOv8n (`416x416`, FP16 TensorRT, 1 GB workspace cap) | YOLOv8s (`640x640`, FP16 TensorRT, 4 GB workspace) |
 | **Tracker** | 8-state Kalman SORT (`[cx, cy, a, h, vx, vy, va, vh]`), IoU + center-distance fallback, velocity direction gating | Enhanced SORT / DeepSORT-lite with VIP target pre-match, HSV histogram Bhattacharyya matching & dynamic Q/R scaling |
 | **GStreamer Path** | `nvv4l2decoder` → NVMM `I420` → CPU `videoconvert` (bypasses JetPack 4.6 chroma-plane bug) | Direct `nvv4l2decoder` → `nvvidconv` `BGRx` (JetPack 5/6 fix) |
-| **Throughput** | **25.7 FPS** live GUI / **40.3 FPS** headless (ARM NEON SIMD preprocessing: `55 ms → 8.5 ms`) | **30 FPS** camera-limited (~8–17 ms TensorRT FP16 inference, 60 Hz internal loop capable) |
+| **Throughput** | **25.7 FPS** live GUI / **40.3 FPS** headless (`113.1 ms → ~34 ms` detector latency, `3.3×` speedup) | **30 FPS** camera-limited (~8–17 ms TensorRT FP16 inference, 60 Hz internal loop capable) |
 | **Thermal Policy** | Dynamic frame-skipping at 75°C / 82°C for passive heatsink | Active fan thermal curve (90°C / 95°C thresholds) |
 | **Follow Control** | `BODY_NED` P-controller + EMA filter, `40 px` dead zone, `10 Hz` setpoints | `BODY_NED` P-controller + EMA filter, `20 px` dead zone, `20 Hz` setpoints |
 | **Target Lock UI** | Local OpenCV window, WebGCS (`:5000`), and QGC RTSP click | Local window (3-phase hit testing), WebGCS (`:5000`), Mission Planner & QGC RTSP click |
@@ -65,7 +65,7 @@ Both codebases enforce strict **Abstract Base Class (`ABC`) hardware boundaries*
 
 ## Key Engineering Highlights
 
-* **Zero-Allocation Edge Preprocessing & Threading:** Replaced naive NumPy float conversion (`~55 ms`, multiple allocations) with in-place ARM NEON-friendly normalization (`~8.5 ms`, **4.5× speedup**) and a drop-old queue-of-1 `ThreadedCamera` daemon to eliminate capture blocking.
+* **End-to-End Edge Pipeline Optimization (`113.1 ms → ~34 ms`, 3.3× Speedup):** Replaced slow Python/NumPy preprocessing with single-call C++ `cv2.dnn.blobFromImage()` (`18.7 ms → ~6 ms`), scaled Jetson Nano input to `416×416` FP16 (`55.9 ms → ~25 ms`), added pre-argmax target-class mask filtering (`37.1 ms → ~3 ms`), and decoupled capture into a drop-old queue-of-1 `ThreadedCamera` daemon to reach **25.7 FPS live GUI / 40.3 FPS headless**.
 * **Occlusion & ID-Swap Hardening:** Both trackers combine 8-state constant-velocity Kalman filtering with velocity-direction dot-product gating, edge-aware `2×` ghost survival for targets temporarily leaving the frame, and (on Orin) HSV Bhattacharyya appearance scoring to prevent ghost ID theft.
 * **GLib / GTK / GStreamer Deadlock & Signal Fix:** Resolved C-level `SIGINT` swallowing and GTK/GLib main-loop deadlocks when running `GstRtspServer` alongside OpenCV in headless and GUI modes (`_thread.interrupt_main()` propagation + clean signal handling).
 * **GPS-Denied VIO Return-to-Home Design ([`docs/vio_rth_architecture.md`](docs/vio_rth_architecture.md)):**
